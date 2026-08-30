@@ -1,8 +1,9 @@
 const fs = require("fs");
+const path = require("path");
 const {
   Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell,
   WidthType, ShadingType, BorderStyle, AlignmentType,
-  LevelFormat,
+  LevelFormat, ImageRun,
 } = require("docx");
 
 const PAGE_W = 12240, PAGE_H = 15840; // US Letter, DXA
@@ -10,6 +11,24 @@ const MARGIN = 720; // 0.5in
 
 const NAVY = "1F3864";
 const GRAY = "595959";
+
+// --- load real data straight from the analysis output, no hand-transcription ---
+const csvPath = path.join(__dirname, "..", "data", "processed", "labor_market_remote_work.csv");
+const csvText = fs.readFileSync(csvPath, "utf8").trim().split("\n");
+const headers = csvText[0].split(",");
+const rows = csvText.slice(1).map((line) => {
+  const vals = line.split(",");
+  const rec = {};
+  headers.forEach((h, i) => (rec[h] = vals[i]));
+  return rec;
+});
+
+const TIER_ORDER = ["Tech", "Finance/Professional", "Sun Belt Growth", "Diversified/Legacy"];
+rows.sort((a, b) => {
+  const t = TIER_ORDER.indexOf(a.tier) - TIER_ORDER.indexOf(b.tier);
+  if (t !== 0) return t;
+  return parseFloat(b.wfh_share_change) - parseFloat(a.wfh_share_change);
+});
 
 const h1 = (text) => new Paragraph({
   heading: HeadingLevel.HEADING_1,
@@ -50,16 +69,17 @@ const boldBullet = (lead, rest) => new Paragraph({
   ],
 });
 
-function metroCell(text, opts = {}) {
+function cell(text, opts = {}) {
   return new TableCell({
-    width: { size: 2700, type: WidthType.DXA },
+    width: { size: opts.width || 1800, type: WidthType.DXA },
     margins: { top: 40, bottom: 40, left: 100, right: 100 },
-    shading: opts.header ? { type: ShadingType.CLEAR, fill: NAVY } : undefined,
+    shading: opts.header ? { type: ShadingType.CLEAR, fill: NAVY } : (opts.shade ? { type: ShadingType.CLEAR, fill: "F2F2F2" } : undefined),
     children: [new Paragraph({
       spacing: { after: 0 },
+      alignment: opts.align || AlignmentType.LEFT,
       children: [new TextRun({
         text,
-        size: opts.header ? 18 : 16,
+        size: opts.header ? 17 : 16,
         bold: !!opts.header,
         color: opts.header ? "FFFFFF" : "000000",
       })],
@@ -67,40 +87,45 @@ function metroCell(text, opts = {}) {
   });
 }
 
-const tiers = {
-  "Tech": [
-    ["Austin", "+12.7 pts"], ["Seattle", "+12.0 pts"], ["San Francisco", "+11.7 pts"],
-  ],
-  "Finance/Professional": [
-    ["Boston", "+10.6 pts"], ["Chicago", "+9.2 pts"], ["New York", "+8.1 pts"],
-  ],
-  "Sun Belt Growth": [
-    ["Atlanta", "+10.0 pts"], ["Phoenix", "+9.9 pts"], ["Dallas", "+9.0 pts"],
-  ],
-  "Diversified/Legacy": [
-    ["Denver", "+13.5 pts"], ["Pittsburgh", "+9.9 pts"], ["Cleveland", "+8.7 pts"],
-  ],
-};
-
+// Metro | Tier | WFH 2019 | WFH 2024 | Unemp 2019 | Unemp 2024
+const COL_WIDTHS = [1900, 2400, 1600, 1600, 1650, 1650];
 const headerRow = new TableRow({
   tableHeader: true,
-  children: Object.keys(tiers).map((t) => metroCell(t, { header: true })),
+  children: [
+    cell("Metro", { header: true, width: COL_WIDTHS[0] }),
+    cell("Tier", { header: true, width: COL_WIDTHS[1] }),
+    cell("WFH 2019", { header: true, width: COL_WIDTHS[2], align: AlignmentType.CENTER }),
+    cell("WFH 2024", { header: true, width: COL_WIDTHS[3], align: AlignmentType.CENTER }),
+    cell("Unemp. 2019", { header: true, width: COL_WIDTHS[4], align: AlignmentType.CENTER }),
+    cell("Unemp. 2024", { header: true, width: COL_WIDTHS[5], align: AlignmentType.CENTER }),
+  ],
 });
 
-const bodyRows = [];
-for (let i = 0; i < 3; i++) {
-  bodyRows.push(new TableRow({
-    children: Object.keys(tiers).map((t) => {
-      const [name, chg] = tiers[t][i];
-      return metroCell(`${name}: ${chg}`);
-    }),
-  }));
-}
+const dataRows = rows.map((r, i) => new TableRow({
+  children: [
+    cell(r.metro, { width: COL_WIDTHS[0], shade: i % 2 === 1 }),
+    cell(r.tier, { width: COL_WIDTHS[1], shade: i % 2 === 1 }),
+    cell(`${parseFloat(r.wfh_share_2019).toFixed(1)}%`, { width: COL_WIDTHS[2], align: AlignmentType.CENTER, shade: i % 2 === 1 }),
+    cell(`${parseFloat(r.wfh_share_2024).toFixed(1)}%`, { width: COL_WIDTHS[3], align: AlignmentType.CENTER, shade: i % 2 === 1 }),
+    cell(`${parseFloat(r.unemployment_2019).toFixed(1)}%`, { width: COL_WIDTHS[4], align: AlignmentType.CENTER, shade: i % 2 === 1 }),
+    cell(`${parseFloat(r.unemployment_2024).toFixed(1)}%`, { width: COL_WIDTHS[5], align: AlignmentType.CENTER, shade: i % 2 === 1 }),
+  ],
+}));
 
 const metroTable = new Table({
   width: { size: 10800, type: WidthType.DXA },
-  columnWidths: [2700, 2700, 2700, 2700],
-  rows: [headerRow, ...bodyRows],
+  columnWidths: COL_WIDTHS,
+  rows: [headerRow, ...dataRows],
+});
+
+// --- chart image ---
+const chartPath = path.join(__dirname, "..", "results", "wfh_vs_earnings.png");
+const chartBuffer = fs.readFileSync(chartPath);
+// source PNG is 1350x900 (9x6in at 150dpi); display at 6.75in wide, proportional height
+const chartImage = new ImageRun({
+  type: "png",
+  data: chartBuffer,
+  transformation: { width: 594, height: 396 },
 });
 
 const doc = new Document({
@@ -132,15 +157,26 @@ const doc = new Document({
       body("A comparative analysis of the 2019 to 2024 shift toward remote work across 12 US metro areas, testing whether that shift correlates with real earnings growth and unemployment trends. The comparison is deliberately pre/post pandemic (2019 baseline vs. 2024 current), not a single-year snapshot, since the question is about impact, not a static picture."),
 
       h1("Metros Analyzed"),
-      body("12 metro areas, stratified across four economic profiles so the sample spans real variation in both industry mix and how much remote work actually shifted. Figures show the percentage-point change in work-from-home share, 2019 to 2024."),
+      body("12 metro areas, stratified across four economic profiles so the sample spans real variation in both industry mix and how much remote work actually shifted, not 12 metros that all started and ended in the same place. Baseline (2019) and current (2024) figures shown for both work-from-home share and unemployment, not just the change between them."),
       metroTable,
 
       new Paragraph({ children: [new TextRun({ text: "", break: 1 })], spacing: { after: 40 } }),
       h1("Key Findings"),
-      boldBullet("Every metro shifted, none by the same amount. ", "All 12 metros saw a large increase in work-from-home share (+8.1 to +13.5 percentage points), but the size of the shift varied by 5 points across the sample, real variation to work with rather than a uniform national trend."),
+      boldBullet("Every metro shifted, none by the same amount. ", "All 12 metros saw a large increase in work-from-home share (+8.1 to +13.5 percentage points), but the starting points and endpoints varied widely, from New York (4.8% to 12.9%) to Austin (10.5% to 23.2%), real variation to work with rather than a uniform national trend."),
       boldBullet("On its own, a bigger shift looks like a mixed bag. ", "A larger work-from-home increase correlates with both higher real earnings growth (p = 0.001) and a bigger increase in unemployment (p = 0.017). Taken alone, that is not a clean story either way."),
       boldBullet("The real driver is where a metro started, not how far it moved. ", "Once each metro's 2019 baseline work-from-home level is added to the model, the 2019 to 2024 change itself stops being a significant predictor of earnings growth (p = 0.664), while the 2019 baseline becomes the significant one (p = 0.023, R² rises from 0.42 to 0.66). Metros that already had an elevated, tech and high-skill-leaning remote-work baseline before the pandemic (Austin, Denver, Seattle, San Francisco) saw the strongest real earnings growth, regardless of how much further they shifted."),
       boldBullet("This is a correlation, stated as one. ", "Twelve metros is a real but small cross-sectional sample. The finding is a genuine pattern in the data, not a causal claim that shifting to remote work itself raises earnings."),
+
+      new Paragraph({
+        spacing: { before: 120, after: 60 },
+        alignment: AlignmentType.CENTER,
+        children: [chartImage],
+      }),
+      new Paragraph({
+        spacing: { after: 120 },
+        alignment: AlignmentType.CENTER,
+        children: [new TextRun({ text: "Each point is one metro; color is tier. The pattern above is what Model 3 explains: it is starting position, not distance moved, that tracks with earnings growth.", size: 16, italics: true, color: GRAY })],
+      }),
 
       h1("How It Was Built"),
       numbered("Sourced real work-from-home share and earnings data from the Census Bureau's ACS 1-Year Estimates, Table DP03, pulling both the 2019 and 2024 vintages for all 12 metros directly from data.census.gov."),
