@@ -1,0 +1,119 @@
+======================================================================
+DESCRIPTIVE STATISTICS
+======================================================================
+       wfh_share_2019  wfh_share_2024  wfh_share_change  real_earnings_growth_pct  unemployment_change
+count           12.00           12.00             12.00                     12.00                12.00
+mean             6.94           17.38             10.44                      4.62                 0.59
+std              1.81            3.24              1.69                      4.55                 0.82
+min              4.80           12.90              8.10                     -1.82                -0.85
+25%              5.68           15.42              9.15                      1.02                -0.13
+50%              6.55           17.00              9.95                      3.78                 0.80
+75%              8.12           18.82             11.77                      7.96                 1.25
+max             10.50           23.20             13.50                     12.93                 1.56
+
+======================================================================
+BY TIER
+======================================================================
+                      wfh_share_change  real_earnings_growth_pct  unemployment_change
+tier                                                                                 
+Diversified/Legacy               10.70                      4.72                 0.27
+Finance/Professional              9.30                      0.22                 0.99
+Sun Belt Growth                   9.63                      6.36                -0.10
+Tech                             12.13                      7.17                 1.20
+
+======================================================================
+CORRELATIONS
+======================================================================
+                          wfh_share_change  real_earnings_growth_pct  real_income_growth_pct  unemployment_change
+wfh_share_change                     1.000                     0.645                  -0.156                0.499
+real_earnings_growth_pct             0.645                     1.000                   0.413               -0.004
+real_income_growth_pct              -0.156                     0.413                   1.000               -0.676
+unemployment_change                  0.499                    -0.004                  -0.676                1.000
+
+======================================================================
+MODEL 1: real earnings growth ~ WFH share change
+======================================================================
+                               OLS Regression Results                               
+====================================================================================
+Dep. Variable:     real_earnings_growth_pct   R-squared:                       0.415
+Model:                                  OLS   Adj. R-squared:                  0.357
+Method:                       Least Squares   F-statistic:                     10.95
+Date:                      Sat, 29 Aug 2026   Prob (F-statistic):            0.00789
+Time:                              22:55:35   Log-Likelihood:                -31.458
+No. Observations:                        12   AIC:                             66.92
+Df Residuals:                            10   BIC:                             67.89
+Df Model:                                 1                                         
+Covariance Type:                        HC1                                         
+====================================================================================
+                       coef    std err          z      P>|z|      [0.025      0.975]
+------------------------------------------------------------------------------------
+const              -13.4936      5.398     -2.500      0.012     -24.074      -2.913
+wfh_share_change     1.7345      0.524      3.309      0.001       0.707       2.762
+==============================================================================
+Omnibus:                        0.182   Durbin-Watson:                   1.824
+Prob(Omnibus):                  0.913   Jarque-Bera (JB):                0.377
+Skew:                           0.063   Prob(JB):                        0.828
+Kurtosis:                       2.141   Cond. No.                         69.6
+==============================================================================
+
+Notes:
+[1] Standard Errors are heteroscedasticity robust (HC1)
+
+======================================================================
+MODEL 2: unemployment change ~ WFH share change
+======================================================================
+                             OLS Regression Results                            
+===============================================================================
+Dep. Variable:     unemployment_change   R-squared:                       0.249
+Model:                             OLS   Adj. R-squared:                  0.173
+Method:                  Least Squares   F-statistic:                     5.689
+Date:                 Sat, 29 Aug 2026   Prob (F-statistic):             0.0383
+Time:                         22:55:35   Log-Likelihood:                -12.373
+No. Observations:                   12   AIC:                             28.75
+Df Residuals:                       10   BIC:                             29.72
+Df Model:                            1                                         
+Covariance Type:                   HC1                                         
+====================================================================================
+                       coef    std err          z      P>|z|      [0.025      0.975]
+------------------------------------------------------------------------------------
+const               -1.9289      1.181     -1.634      0.102      -4.243       0.385
+wfh_share_change     0.2412      0.101      2.385      0.017       0.043       0.439
+==============================================================================
+Omnibus:                        1.056   Durbin-Watson:                   1.534
+Prob(Omnibus):                  0.590   Jarque-Bera (JB):                0.865
+Skew:                          -0.455   Prob(JB):                        0.649
+Kurtosis:                       2.051   Cond. No.                         69.6
+==============================================================================
+
+Notes:
+[1] Standard Errors are heteroscedasticity robust (HC1)
+
+======================================================================
+MODEL 3: real earnings growth ~ WFH share change + 2019 baseline level
+======================================================================
+                               OLS Regression Results                               
+====================================================================================
+Dep. Variable:     real_earnings_growth_pct   R-squared:                       0.659
+Model:                                  OLS   Adj. R-squared:                  0.584
+Method:                       Least Squares   F-statistic:                     16.31
+Date:                      Sat, 29 Aug 2026   Prob (F-statistic):            0.00102
+Time:                              22:55:35   Log-Likelihood:                -28.218
+No. Observations:                        12   AIC:                             62.44
+Df Residuals:                             9   BIC:                             63.89
+Df Model:                                 2                                         
+Covariance Type:                        HC1                                         
+====================================================================================
+                       coef    std err          z      P>|z|      [0.025      0.975]
+------------------------------------------------------------------------------------
+const              -11.5697      4.734     -2.444      0.015     -20.848      -2.291
+wfh_share_change     0.3621      0.834      0.434      0.664      -1.272       1.996
+wfh_share_2019       1.7872      0.786      2.274      0.023       0.247       3.328
+==============================================================================
+Omnibus:                        1.244   Durbin-Watson:                   2.327
+Prob(Omnibus):                  0.537   Jarque-Bera (JB):                0.766
+Skew:                          -0.188   Prob(JB):                        0.682
+Kurtosis:                       1.821   Cond. No.                         84.6
+==============================================================================
+
+Notes:
+[1] Standard Errors are heteroscedasticity robust (HC1)
